@@ -90,13 +90,21 @@ const badge = status => `<span class="badge ${status}" title="${esc((TL.status[s
     send("download-total");
   }, true);
 
-  // Home page: show the total, only when there is a real number.
+  // Home page: show visitors, page views and downloads, only when there are real numbers (nothing is shown if the counts cannot be read).
   const box = document.getElementById("dl-count");
   if (box) {
     const read = path => fetch(`https://${CODE}.goatcounter.com/counter/${encodeURIComponent(path)}.json`)
-      .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => num(j.count));
-    read("download-total").catch(() => read("/download-total")).then(n => {
-      if (n > 0) { box.textContent = `Maps and tables downloaded so far: ${n.toLocaleString("en")}`; box.hidden = false; }
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+    const val = x => Number(String(x == null ? "" : x).replace(/[^\d]/g, "")) || 0;
+    const fmt = n => n.toLocaleString("en");
+    Promise.all([read("TOTAL").catch(() => null), read("download-total").catch(() => read("/download-total")).catch(() => null)]).then(([t, d]) => {
+      const parts = [];
+      if (t && val(t.count_unique) > 0) parts.push(`<b>${fmt(val(t.count_unique))}</b> visitors`);
+      if (t && val(t.count) > 0) parts.push(`<b>${fmt(val(t.count))}</b> page views`);
+      if (d && val(d.count) > 0) parts.push(`<b>${fmt(val(d.count))}</b> maps and tables downloaded`);
+      if (!parts.length) return;
+      box.innerHTML = `Use of TingaLens: ${parts.join(" · ")}. Counted without cookies since 29 November 2026.`;
+      box.hidden = false;
     }).catch(() => {});
   }
 })();
