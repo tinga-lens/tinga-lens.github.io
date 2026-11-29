@@ -21,7 +21,7 @@
 <link rel="canonical" href="https://tingalens.org/">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"TingaLens","alternateName":"Tinga Lens","url":"https://tingalens.org/"}</script>
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="css/main.css?v=20261018b">
+<link rel="stylesheet" href="css/main.css?v=20261129h">
 </head>
 <body>
 <main class="wrap">
@@ -32,11 +32,23 @@
     <p class="lead">TingaLens turns public satellite records into plain maps and figures for every district in Ghana, so that farmers' groups, district officers, journalists, students and researchers can see what is happening on the land without needing a remote sensing team. Pick a map and click a district.</p>
     <p class="intro-cta"><a class="btn solid big" href="#maps">Explore the maps</a> <a class="btn big" href="pages/brief.html">Read this month's brief</a></p>
     </div>
-    <ul class="intro-facts"><li><b>260</b> districts</li><li><b>8</b> map themes</li><li><b>Monthly</b> environmental brief</li><li id="f-visits" hidden title="Counted without cookies. Includes visits by the TingaLens team."><b></b> visits</li><li id="f-dl" hidden title="Counted without cookies. Includes downloads by the TingaLens team."><b></b> maps and tables downloaded</li></ul>
+    <a class="intro-map" href="#maps" id="hero-link" aria-label="Rainfall compared with normal across Ghana. Go to the maps." hidden>
+      <svg id="hero-map" viewBox="0 0 300 380" role="img" aria-hidden="true"></svg>
+      <span class="sub" id="hero-cap"></span>
+    </a>
   </section>
+  <ul class="strip" aria-label="TingaLens at a glance">
+    <li><b>260</b> districts</li><li><b>8</b> map themes</li><li><b>Monthly</b> environmental brief</li>
+  </ul>
   <h2 class="map-h" id="maps">Environmental conditions across Ghana</h2>
   <div id="app"></div>
   <p class="more-link" id="more" hidden></p>
+
+  <section class="discover" id="discover" hidden>
+    <p class="kicker">Stories and insights</p>
+    <h2>Discover Your Ghana</h2>
+    <div class="discover-list" id="discover-list"></div>
+  </section>
 
   <section class="teaser" id="teaser" hidden>
     <h2>This month in Ghana</h2>
@@ -61,10 +73,10 @@
   <p><a class="btn" id="signup" href="#" hidden>Get updates by email</a></p>
 </main>
 <script src="vendor/leaflet.js"></script>
-<script src="js/config.js?v=20261129c"></script>
-<script src="js/site.js?v=20261129c"></script>
+<script src="js/config.js?v=20261129h"></script>
+<script src="js/site.js?v=20261129h"></script>
 <script src="js/app.js?v=20261018b"></script>
 <script src="js/brief.js?v=20261018b"></script>
-<script src="js/home.js?v=20261129c"></script>
+<script src="js/home.js?v=20261129h"></script>
 </body>
 </html>

@@ -56,6 +56,7 @@ const badge = status => `<span class="badge ${status}" title="${esc((TL.status[s
     <p>TingaLens is independent and uses only public datasets and its own code.
       Boundaries: <a href="https://www.geoboundaries.org">geoBoundaries</a> (CC BY 4.0). Basemap © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.
       <a href="${ROOT}pages/methods.html">Data and methods</a>, <a href="${ROOT}pages/brief.html">This month in Ghana</a>, <a href="${ROOT}pages/about.html">About</a>, <a href="${ROOT}pages/contact.html">Contact us</a>, <a href="${TL.repo}">Code</a></p>
+    <p class="sub foot-usage" id="usage" hidden></p>
     <p class="sub">We count visits and map downloads with GoatCounter to see how TingaLens is used. It sets no cookies and stores no names, email addresses or IP addresses.</p>
   </div>`;
   document.body.append(foot);
@@ -90,14 +91,19 @@ const badge = status => `<span class="badge ${status}" title="${esc((TL.status[s
     send("download-total");
   }, true);
 
-  // Home page: visits and downloads, shown with the other headline figures only when there are real numbers.
-  const fv = document.getElementById("f-visits"), fd = document.getElementById("f-dl");
-  if (fv && fd) {
+  // Footer: platform usage, shown only when there are real numbers.
+  const box = document.getElementById("usage");
+  if (box) {
     const read = path => fetch(`https://${CODE}.goatcounter.com/counter/${encodeURIComponent(path)}.json`)
       .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
     const val = x => Number(String(x == null ? "" : x).replace(/[^\d]/g, "")) || 0;
-    const show = (li, n) => { if (n > 0) { li.querySelector("b").textContent = n.toLocaleString("en"); li.hidden = false; } };
-    read("TOTAL").then(t => show(fv, Math.max(val(t.count), val(t.count_unique)))).catch(() => {});
-    read("download-total").catch(() => read("/download-total")).then(d => show(fd, val(d.count))).catch(() => {});
+    Promise.all([read("TOTAL").catch(() => null), read("download-total").catch(() => read("/download-total")).catch(() => null)]).then(([t, d]) => {
+      const parts = [], v = t ? Math.max(val(t.count), val(t.count_unique)) : 0, dl = d ? val(d.count) : 0;
+      if (v > 0) parts.push(`<b>${v.toLocaleString("en")}</b> visits`);
+      if (dl > 0) parts.push(`<b>${dl.toLocaleString("en")}</b> maps and tables downloaded`);
+      if (!parts.length) return;
+      box.innerHTML = `Platform usage: ${parts.join(" · ")}. Counted without cookies. The counts include visits and downloads by the TingaLens team.`;
+      box.hidden = false;
+    }).catch(() => {});
   }
 })();

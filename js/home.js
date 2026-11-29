@@ -71,6 +71,18 @@
       line(String(mn.counts.facility), "documented mines, plants and oil and gas fields")
       + line(String(mn.counts.deposit), "documented mineral deposits")
       + line(String(mn.counts.exploration), `exploration projects, from the U.S. Geological Survey (${mn.release.slice(0, 4)}). A record of documented sites, not a complete list.`), ["observed"]));
+    // Discover Your Ghana: each item points to a page that exists and quotes only a published number
+    const items = [];
+    if (mn && mn.counts) items.push(["Natural resources", "Where are Ghana's mineral resources?", `${mn.counts.facility} documented mines, plants and oil and gas fields, ${mn.counts.deposit} documented deposits and ${mn.counts.exploration} exploration projects, from the U.S. Geological Survey. A record of documented sites, not a complete list.`, "pages/minerals.html", "Open the Minerals & Energy map"]);
+    items.push(["District spotlight", "Discover your district", "Look up any of Ghana's 260 districts to see its rainfall, soil moisture, vegetation, fires and other published figures in one place.", "pages/districts.html", "Find your district"]);
+    if (fo) {
+      const yrs = fo.chart.x, lastY = yrs[yrs.length - 1], haL = Object.values(fo.districts).reduce((a, x) => a + (x.v[x.v.length - 1] || 0), 0);
+      items.push(["Environmental insights", "Ghana's changing forests", `${Math.round(haL).toLocaleString()} hectares of tree cover were lost across Ghana in ${lastY}, measured from satellite records. See which districts lost the most.`, "pages/vegetation.html#forest", "Open the forest map"]);
+    }
+    if (items.length) {
+      $("discover-list").innerHTML = items.map(([k, t, p, href, link]) => `<article><p class="k">${esc(k)}</p><h3>${esc(t)}</h3><p>${esc(p)}</p><a href="${ROOT + href}">${esc(link)} →</a></article>`).join("");
+      $("discover").hidden = false;
+    }
     $("cards").innerHTML = out.filter(Boolean).join("");
   });
 
@@ -100,5 +112,24 @@
     $("teaser-list").innerHTML = b.sections.slice(0, 3).map(s => `<li><strong>${esc(s.title)}, ${esc(s.when.split(",")[0])}:</strong> ${esc(s.paras[s.paras.length > 2 && /could be rated/.test(s.paras[0]) ? 1 : 0])}</li>`).join("");
     $("teaser-date").textContent = "Data as of " + TLbrief.niceDate(b.updated) + ".";
     $("teaser").hidden = false;
+  }).catch(() => {});
+})();
+
+// Hero: a small live map of the latest rainfall comparison, drawn from the published drought layer (never a stored picture).
+(function () {
+  Promise.all([getJSON("data/districts.geojson"), getJSON("data/drought.json")]).then(([geo, d]) => {
+    const col = Object.fromEntries(d.categories.map(c => [c.key, c.color]));
+    let w = 180, e = -180, s = 90, n = -90;
+    const polys = f => f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates;
+    geo.features.forEach(f => polys(f).forEach(p => p[0].forEach(([lo, la]) => { w = Math.min(w, lo); e = Math.max(e, lo); s = Math.min(s, la); n = Math.max(n, la); })));
+    const k = Math.cos((n + s) / 2 * Math.PI / 180), sc = Math.min(300 / ((e - w) * k), 380 / (n - s));
+    const ox = (300 - (e - w) * k * sc) / 2, oy = (380 - (n - s) * sc) / 2;
+    const X = lo => (ox + (lo - w) * k * sc).toFixed(1), Y = la => (oy + (n - la) * sc).toFixed(1);
+    $("hero-map").innerHTML = geo.features.map(f => {
+      const x = d.districts[f.properties.shapeID], path = polys(f).map(p => p.map(r => "M" + r.map(([lo, la]) => X(lo) + " " + Y(la)).join("L") + "Z").join("")).join("");
+      return `<path d="${path}" fill="${x ? col[x.cat] || "#ddd" : "#ddd"}" fill-rule="evenodd"/>`;
+    }).join("");
+    $("hero-cap").textContent = `${d.title}, ${d.subtitle}. Open the maps.`;
+    $("hero-link").hidden = false;
   }).catch(() => {});
 })();
