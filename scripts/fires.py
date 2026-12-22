@@ -34,6 +34,9 @@ from common import BBOX, CACHE, DATA, MON, load_districts, write_layer  # noqa: 
 
 # ---- settings you may want to change -------------------------------------
 SENSOR = "VIIRS_SNPP"            # FIRMS source; "_SP" (final) and "_NRT" (recent) are added automatically
+# Suomi NPP stopped delivering data on 2 Nov 2026. NOAA-20 carries the same VIIRS 375 m fire sensor,
+# so days after Suomi's last day are read from it. Earlier years stay Suomi.
+BACKUP_SENSOR = "VIIRS_NOAA20"
 START = dt.date(2012, 1, 20)     # first day of the VIIRS record
 WINDOW = 30                      # days compared
 CHUNK = 5                        # days per request (FIRMS allows at most 5)
@@ -56,6 +59,12 @@ CATS = [
     {"key": "far_more", "label": "Far more detections", "note": "over double normal", "color": "#d73027", "max": 1e12},
     {"key": "quiet", "label": "Few detections", "note": f"under {QUIET} now and normally", "color": "#e4e4e4"},
 ]
+
+
+def source_label():
+    """Source text for the website: names the backup sensor once it has been used."""
+    name = f"NASA FIRMS {SENSOR.replace('_', ' ')}"
+    return f"{name} and {BACKUP_SENSOR.replace('VIIRS_', '').replace('NOAA20', 'NOAA-20')}" if STATE.get("handover") else name
 
 
 def get(s, url):
@@ -141,7 +150,7 @@ def write_points(frames, gdf, first, last):
                              "" if pd.isna(r.get("daynight", "")) else str(r.get("daynight", "")), r["shapeName"]])
     (DATA / "fire_points.json").write_text(json.dumps({
         "through": last.isoformat(), "days": POINT_DAYS, "capped": capped, "fields": cols, "points": rows,
-        "source": f"NASA FIRMS {SENSOR.replace('_', ' ')}, low-confidence detections removed",
+        "source": f"{source_label()}, low-confidence detections removed",
     }, separators=(",", ":")))
     print(f"Wrote data/fire_points.json: {len(rows)} detections, {first} to {last}")
 
@@ -158,7 +167,28 @@ def load_real(gdf, today):
     sp, nrt = f"{SENSOR}_SP", f"{SENSOR}_NRT"
     print("FIRMS record:", {k: tuple(map(str, v)) for k, v in avail.items() if k in (sp, nrt)} or "availability not reported")
     sp_last = avail.get(sp, (None, today - dt.timedelta(days=120)))[1]     # final data usually lags a few months
-    last_day = min(avail.get(nrt, (None, today))[1], today)
+    bk = f"{BACKUP_SENSOR}_NRT"
+    snpp_last = min(avail.get(nrt, (None, today))[1], today)               # last day Suomi NPP delivered
+    bk_last = min(avail.get(bk, (None, snpp_last))[1], today)
+    handover = snpp_last if bk_last > snpp_last else None                  # days after this come from the backup sensor
+    STATE["handover"] = handover
+    if handover:
+        print(f"Suomi NPP record ends {snpp_last}; reading {BACKUP_SENSOR} (NRT) after that, to {bk_last}")
+    last_day = max(snpp_last, bk_last)
+
+    def fetch_nrt(d, days):
+        """Recent detections: Suomi NPP up to its last day, the backup sensor after it."""
+        end = d + dt.timedelta(days=days - 1)
+        if not handover or end <= handover:
+            return fetch(s, key, nrt, d, days)
+        if d > handover:
+            return fetch(s, key, bk, d, days)
+        a, b = fetch(s, key, nrt, d, days), fetch(s, key, bk, d, days)
+        if a is None or b is None:
+            return None
+        a = a[a["acq_date"] <= handover.isoformat()] if not a.empty else a
+        b = b[b["acq_date"] > handover.isoformat()] if not b.empty else b
+        return pd.concat([a, b], ignore_index=True)
 
     ndays = (last_day - START).days + 1
     counts = np.zeros((ndays, len(gdf)), "int32")
@@ -190,9 +220,9 @@ def load_real(gdf, today):
         if end <= sp_last:                               # fully inside the final record
             df = fetch(s, key, sp, d, days)
         elif d > sp_last:                                # fully in the recent, near-real-time record
-            df = fetch(s, key, nrt, d, days)
+            df = fetch_nrt(d, days)
         else:                                            # the block spans both: final days plus recent days
-            a, b = fetch(s, key, sp, d, days), fetch(s, key, nrt, d, days)
+            a, b = fetch(s, key, sp, d, days), fetch_nrt(d, days)
             if a is None or b is None:
                 df = None
             else:
@@ -235,7 +265,7 @@ def load_real(gdf, today):
         print(f"{failed} request(s) failed. Publishing fire data up to {last_day}; the missing days will be read next run. "
               "The detection points were left as they were.")
     STATE["final_through"] = final_through
-    return counts, last_day, f"NASA FIRMS {SENSOR.replace('_', ' ')}"
+    return counts, last_day, source_label()
 
 
 def load_demo(gdf, today):
