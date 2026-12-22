@@ -89,9 +89,12 @@ def exists(s, url):
     try:
         r = s.get(url, stream=True, timeout=60)
         ok = r.status_code == 200
+        if not ok:
+            print(f"  {url} -> HTTP {r.status_code}", flush=True)
         r.close()
         return ok
-    except Exception:
+    except Exception as e:
+        print(f"  {url} -> {type(e).__name__}: {str(e)[:150]}", flush=True)
         return False
 
 
