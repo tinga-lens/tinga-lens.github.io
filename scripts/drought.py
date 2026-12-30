@@ -134,7 +134,8 @@ def load_real(today):
         if last and (best is None or last > best[1]):
             best = (p, last)
     if best is None:
-        sys.exit("No CHIRPS data could be reached. Check the internet connection or the URLs in PRODUCTS.")
+        print("CHIRPS could not be reached from this machine. Keeping the existing rain layer; it will update on the next run that can reach CHIRPS.")
+        sys.exit(0)
     product, last = best
     months = month_list((START_YEAR, 1), last)
 
